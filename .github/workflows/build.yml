@@ -31,16 +31,16 @@ jobs:
       - name: Toolchain and SDK
         run: |
           if [ ! -x "$JIELI_TOOLCHAIN/pi32v2/bin/clang" ]; then
-            tools/get_toolchain.sh "$GITHUB_WORKSPACE/.deps/jieli"
+            sh tools/get_toolchain.sh "$GITHUB_WORKSPACE/.deps/jieli"
           fi
           if [ ! -d "$AC79_SDK/.git" ]; then
             git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK"
           fi
           test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
       - name: Device build
-        run: ./build.sh
+        run: sh build.sh
       - name: Host tests with the package
-        run: tests/run_tests.sh
+        run: sh tests/run_tests.sh
       - uses: actions/upload-artifact@v4
         with:
           name: fm1la-${{ github.sha }}
