@@ -562,11 +562,12 @@ static void drum_played(int n)                  /* the drum's name on the TRACK 
 
 /* LA50: the PRESETS encoder bends the selected track's pitch. Each click right raises it an eighth
  * of the bend range (two semitones unless a song's MIDI said otherwise), each click left lowers it;
- * let go of it and the pitch glides back to the note in 0.2 s, as a lever springs back. The tempo stays
+ * let go of it and the bend holds half a second, then glides back to the note in 0.6 s, as a lever
+ * springs back (slowly). The tempo stays
  * on the SONG view's first knob. */
 #define BEND_STEP 1024
-#define BEND_HOLD_MS 120u
-#define BEND_BACK_MS 200u
+#define BEND_HOLD_MS 500u
+#define BEND_BACK_MS 600u
 static void bend_send(int32_t v, uint32_t now)
 {
     uint32_t w = (uint32_t)(v + 8192);
@@ -1215,6 +1216,12 @@ static uint32_t main_sig(void)
                  ui.keys);
     if (ui.view == V_SONGS)
         h = hash(h, plat_song_free());
+    if (ui.view == V_TRACK && !is_drum(sel_trk())) {      /* LA50: the envelope view moves */
+        int seg, tone, part;
+        float frac, lvl;
+        if (gm_env_now(sel_trk()->chan, &seg, &frac, &lvl, &tone, &part))
+            h = hash(h, 1u + (uint32_t)seg * 4096u + (uint32_t)(frac * 63.0f) * 64u + (uint32_t)(lvl * 63.0f));
+    }
     return h;
 }
 
@@ -1252,6 +1259,109 @@ static void draw_song(void)
         if (seq_playing)
             cv_rect(2, 139, w < 2 ? 2 : w, 3, seq_rec ? K_RECC : K_PLAYC);
     }
+}
+
+/* LA50: colour a part of the way from a to b (RGB565), t 0..256 */
+static uint16_t mix565(uint16_t a, uint16_t b, uint32_t t)
+{
+    uint32_t r = ((a >> 11) * (256u - t) + (b >> 11) * t) >> 8;
+    uint32_t g = (((a >> 5) & 63u) * (256u - t) + ((b >> 5) & 63u) * t) >> 8;
+    uint32_t bl = ((a & 31u) * (256u - t) + (b & 31u) * t) >> 8;
+    return (uint16_t)(r << 11 | g << 5 | bl);
+}
+
+/* LA50: the start screen, ms into its animation (SPLASH_MS and after: the finished screen). The name
+ * is uncovered left to right while an accent line grows out from the middle under it; then the author's
+ * line rises into place as it fades in, then the line about the synth. */
+#define SPLASH_MS 1100u
+static uint32_t ramp(uint32_t ms, uint32_t t0, uint32_t t1)   /* 0..256 between t0 and t1, eased */
+{
+    uint32_t x;
+    if (ms <= t0)
+        return 0;
+    if (ms >= t1)
+        return 256;
+    x = (ms - t0) * 256u / (t1 - t0);
+    return 256u - (256u - x) * (256u - x) / 256u;     /* ease out */
+}
+
+static void splash_draw(uint32_t ms, const char *rev)
+{
+    uint32_t a = ramp(ms, 0, 520), u = ramp(ms, 120, 640), b = ramp(ms, 380, 860), c = ramp(ms, 640, SPLASH_MS);
+    int32_t w = text_w(&FONT_XL, "LA50"), x0 = (240 - w) / 2, uw;
+    cv_begin(240, 140, K_BG);
+    cv_text(x0, 0, &FONT_XL, "LA50", K_ACC);
+    if (a < 256)                                      /* the wipe: what is not uncovered yet */
+        cv_rect(x0 + (int32_t)((uint32_t)(w + 8) * a / 256u) - 4, 0, 240, 66, K_BG);
+    uw = (int32_t)((uint32_t)w * u / 256u);
+    if (uw > 0)
+        cv_rect(120 - uw / 2, 64, uw, 2, K_ACC);
+    if (b) {
+        int32_t bw = text_w(&FONT_T, "by Luxman");
+        cv_text((240 - bw) / 2, 74 + (int32_t)((256u - b) * 10u / 256u), &FONT_T, "by Luxman", mix565(K_BG, K_TEXT, b));
+    }
+    if (c) {
+        int32_t sw = text_w(&FONT_S, "Linear Arithmetic Synth");
+        cv_text((240 - sw) / 2, 106, &FONT_S, "Linear Arithmetic Synth", mix565(K_BG, K_DIM, c));
+        if (rev && rev[0]) {
+            char b2[24];
+            cat(cat(b2, "REV "), rev);
+            sw = text_w(&FONT_S, b2);
+            cv_text((240 - sw) / 2, 124, &FONT_S, b2, mix565(K_BG, K_DIM, c));
+        }
+    }
+    cv_blit(0, 50);
+}
+
+/* LA50: the envelope of the sound now playing on the selected track, as it moves: the TVA's shape (its
+ * louder partial: attack and decay, the sustain, the release) with the stretch already played drawn in
+ * the accent and a dot where the sound is. Over the piano roll's top right corner, and only while a note
+ * sounds, so the page is left alone otherwise. Returns a value that changes when the picture would. */
+#define ENV_W 80
+#define ENV_H 34
+static uint32_t draw_env(int32_t x, int32_t y, const seq_trk_t *k)
+{
+    int seg, tone, part, i, n;
+    float frac, lvl;
+    uint8_t t[5], l[6];
+    int32_t px[7], py[7], total, room, cx, cy, sus_w = 12;
+    if (is_drum(k) || !gm_env_now(k->chan, &seg, &frac, &lvl, &tone, &part))
+        return 0;
+    gm_env_shape(k->prog, tone, part, t, l);
+    total = t[0] + t[1] + t[2] + t[3] + t[4];
+    room = ENV_W - 8 - sus_w;
+    if (total < 1)
+        total = 1;
+    px[0] = 0;
+    for (i = 0; i < 4; i++)
+        px[i + 1] = px[i] + t[i] * room / total;
+    px[5] = px[4] + sus_w;
+    px[6] = px[5] + t[4] * room / total;
+    for (i = 0; i < 7; i++) {
+        int lv = i < 5 ? l[i] : i == 5 ? l[4] : l[5];
+        px[i] += x + 4;
+        py[i] = y + ENV_H - 4 - lv * (ENV_H - 8) / 100;
+    }
+    cv_round(x, y, ENV_W, ENV_H, 3, K_BG);
+    cv_rect(x, y, ENV_W, 1, K_LINE);
+    cv_rect(x, y + ENV_H - 1, ENV_W, 1, K_LINE);
+    cv_rect(x, y, 1, ENV_H, K_LINE);
+    cv_rect(x + ENV_W - 1, y, 1, ENV_H, K_LINE);
+    /* where the sound is along the shape: segment s (0..3, 4 sustain, 5 release), frac into it */
+    n = seg <= 3 ? seg : seg == 4 ? 4 : 5;
+    cx = seg == 4 ? (px[4] + px[5]) / 2 : px[n] + (int32_t)((float)(px[n + 1] - px[n]) * frac);
+    cy = y + ENV_H - 4 - (int32_t)(lvl * (float)(ENV_H - 8));
+    for (i = 0; i < 6; i++) {
+        uint16_t col = i < n || (i == n && seg != 4) ? K_ACC : K_DIM;
+        if (i == n && seg != 4) {                     /* the segment being played: lit up to the dot */
+            cv_line(px[i], py[i], cx, cy, K_ACC);
+            cv_line(cx, cy, px[i + 1], py[i + 1], K_DIM);
+        } else
+            cv_line(px[i], py[i], px[i + 1], py[i + 1], i == 4 && seg == 4 ? K_ACC : col);
+    }
+    cv_rect(cx, cy + 2, 1, y + ENV_H - 3 - cy - 2 > 0 ? y + ENV_H - 3 - cy - 2 : 0, K_LINE);
+    cv_rect(cx - 1, cy - 1, 3, 3, K_TEXT);
+    return 1u + (uint32_t)cx * 64u + (uint32_t)cy;
 }
 
 /* FM1-LA: a tone's structure, drawn as on the panels of the LA synths: partial 1 and partial 2 as
@@ -1369,6 +1479,8 @@ static void draw_track(void)
     }
     if (seq_step)
         help_text(10, 124, &FONT_XS, SEQ_HELP, K_DIM, 1);
+    else
+        draw_env(232 - ENV_W, 62, k);
 }
 
 /* a note's chevron, 4 px wide and 8 high around its 4 px bar at y: > (dir 1) its tip at x, < from x */

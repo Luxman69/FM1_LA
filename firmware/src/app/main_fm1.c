@@ -232,22 +232,16 @@ static void safe_main(void)
 
 static void splash(void)
 {
-    /* the start screen: the name large in the accent colour, the author under it, then what it is */
+    /* the start screen, animated (splash_draw in ui.c): the name uncovered, the author's line, the rest */
+    uint32_t t;
     lcd_fill(0, 0, 240, 240, K_BG);
-    cv_begin(240, 140, K_BG);
-    {
-        int32_t w = text_w(&FONT_XL, "LA50");
-        cv_text((240 - w) / 2, 0, &FONT_XL, "LA50", K_ACC);
-        w = text_w(&FONT_T, "by Luxman");
-        cv_text((240 - w) / 2, 70, &FONT_T, "by Luxman", K_TEXT);
-        w = text_w(&FONT_S, "Linear Arithmetic Synth");
-        cv_text((240 - w) / 2, 102, &FONT_S, "Linear Arithmetic Synth", K_DIM);
-        if (OM_REV[0]) {
-            w = text_w(&FONT_S, "REV " OM_REV);
-            cv_text((240 - w) / 2, 122, &FONT_S, "REV " OM_REV, K_DIM);
-        }
+    for (t = 0; t < SPLASH_MS; t += 40u) {
+        splash_draw(t, OM_REV);
+        lcd_sync();
+        fm1_wdt_feed();
+        fm1_delay_ms(25);
     }
-    cv_blit(0, 50);
+    splash_draw(SPLASH_MS, OM_REV);
     lcd_sync();
 }
 
@@ -307,10 +301,10 @@ static void fm1_main(void)
     fm1_delay_ms(30);
     if ((fm1_in.buttons & 3u) == 3u)
         panel_setup();                              /* OCT- + OCT+ held at power-on */
-    {   /* FM1-LA: the start screen stays up 2.5 s in all (the name and the author's line), the
-         * watchdog fed through it */
+    {   /* LA50: the start screen, once its animation is over, stays up 1.5 s more (some 2.7 s in all),
+         * the watchdog fed through it */
         int i;
-        for (i = 0; i < 25; i++) {
+        for (i = 0; i < 15; i++) {
             fm1_wdt_feed();
             fm1_delay_ms(100);
         }
