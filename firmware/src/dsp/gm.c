@@ -334,6 +334,13 @@ void gm_reset(void)
 
 const char *gm_prog_name(int p) { return LA_NAME[p & 127]; }
 const char *gm_family_name(int p) { return LA_FAMILY[(p & 127) >> 3]; }
+int gm_prog_struct(int p, int *upper, int *lower)
+{
+    const la_patch_t *pa = &LA_PATCH[p & 127];
+    *upper = pa->up.structure;
+    *lower = pa->mode == LA_WHOLE ? 0 : pa->lo.structure;
+    return pa->mode;
+}
 const char *gm_drum_name(int n) { return n >= GM_DRUM_LO && n <= GM_DRUM_HI ? DRUM_NAME[n - GM_DRUM_LO] : ""; }
 
 /* -------------------------------------------------------------- notes --- */

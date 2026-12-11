@@ -50,6 +50,9 @@ void gm_render(float *l, float *r, uint32_t n);
 const char *gm_prog_name(int prog);    /* "Acoustic Grand", 0..127 */
 const char *gm_drum_name(int note);    /* "Kick 1", or "" outside 35..81 */
 const char *gm_family_name(int prog);  /* "Piano", "Organ", ... */
+/* FM1-LA: a patch's key mode (0 whole, 1 dual, 2 split) and its tones' structures (1..7; the lower
+ * tone's is 0 for a WHOLE patch), for the structure diagram on the Track view */
+int gm_prog_struct(int prog, int *upper, int *lower);
 
 /* state for the screen (written by the render, only read elsewhere) */
 extern volatile float gm_ch_level[GM_NCH];     /* loudness of what each channel plays, 0..~1 */
