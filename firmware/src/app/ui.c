@@ -51,7 +51,7 @@ static const uint8_t VIEW_KNOB[NVIEWS][NKPAGES][4] = {
 };
 static const uint8_t MOVE_KNOB[4] = {K_BAR, K_STEP, K_PITCH, K_START};   /* BAR in MOVE mode */
 
-/* the screen's colours (Setup, COLOURS): one accent per meaning. Dark is the default; the two
+/* the screen's colours (Setup, COLOURS): one accent per meaning. LA (black and orange) is the default; the two
  * colour-blind ones take their accents from Okabe and Ito's palette (red-green: no red against
  * green, play is blue and record vermilion) and, for blue-yellow, from the red-cyan axis that
  * tritan vision keeps */
@@ -63,6 +63,9 @@ typedef struct {
     uint16_t play, rec, drum;
 } theme_t;
 static const theme_t THEME[NTHEMES] = {
+    /* FM1-LA's default, after the late-80s LA synths: black, warm greys, an orange accent */
+    {"LA", RGB(6, 6, 6), RGB(30, 26, 23), RGB(62, 52, 44), RGB(146, 132, 120), RGB(242, 236, 226),
+     RGB(255, 122, 20), RGB(255, 176, 96), RGB(78, 40, 12), RGB(96, 214, 132), RGB(255, 60, 52), RGB(250, 212, 82)},
     {"DARK", RGB(16, 18, 24), RGB(30, 34, 44), RGB(50, 56, 70), RGB(112, 120, 136), RGB(228, 232, 240),
      RGB(255, 172, 64), RGB(64, 136, 255), RGB(30, 56, 104), RGB(84, 214, 124), RGB(244, 72, 72), RGB(214, 120, 255)},
     {"LIGHT", RGB(236, 236, 232), RGB(216, 218, 222), RGB(184, 188, 198), RGB(100, 106, 118), RGB(16, 18, 24),
@@ -1453,7 +1456,7 @@ static void draw_songs(void)
 static void draw_setup(void)
 {
     char b[40], *q;
-    cv_text(8, 4, &FONT_B, "FM1-LA " OM_VERSION, K_TEXT);
+    cv_text(8, 4, &FONT_B, "FM1-50 " OM_VERSION, K_TEXT);
     cv_text(8, 24, &FONT_XS, "LA synth + sequencer, 16 tracks", K_DIM);
     b[0] = 0;
     q = cat(b, "CPU ");

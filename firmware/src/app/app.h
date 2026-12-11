@@ -30,7 +30,7 @@ typedef struct {
 
 extern settings_t set;
 
-#define NTHEMES 5
+#define NTHEMES 6
 
 void settings_defaults(void);
 int settings_load(void);                 /* 0 = loaded; else the defaults are in place */

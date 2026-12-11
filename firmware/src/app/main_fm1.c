@@ -147,7 +147,7 @@ static void fm1_fault(const fm1_crash_t *c)
     uint32_t t0;
     fm1_audio_stop();
     lcd_fill(0, 0, 240, 240, RGB(160, 0, 0));
-    draw_text_box(0, 8, 240, &FONT_S, "FM1-LA CRASH", C_WHITE, 1);
+    draw_text_box(0, 8, 240, &FONT_S, "FM1-50 CRASH", C_WHITE, 1);
     hexs(b, c->vec);
     draw_text_box(10, 40, 220, &FONT_S, b, C_WHITE, 0);
     hexs(b, c->pc);
@@ -184,7 +184,7 @@ static void safe_main(void)
     char b[24];
     uint32_t t0, play;
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    draw_text_box(0, 18, 240, &FONT_B, "FM1-LA SAFE MODE", C_HI, 1);
+    draw_text_box(0, 18, 240, &FONT_B, "FM1-50 SAFE MODE", C_HI, 1);
     draw_text_box(0, 52, 240, &FONT_S, "IT CRASHED TWICE", C_WHITE, 1);
     draw_text_box(0, 72, 240, &FONT_S, "WHILE STARTING.", C_WHITE, 1);
     draw_text_box(0, 102, 240, &FONT_S, "NO SOUND. USB IS ON:", C_WHITE, 1);
@@ -214,7 +214,7 @@ static void safe_main(void)
         if ((fm1_in.buttons & play) && fm1_ms - t0 > 500u) {
             bootguard.failed = 0;                   /* try again, from scratch */
             bootguard.pending = 0;
-            draw_text_box(0, 172, 240, &FONT_S, "STARTING FM1-LA...", C_HI, 1);
+            draw_text_box(0, 172, 240, &FONT_S, "STARTING FM1-50...", C_HI, 1);
             usb_detach();
             fm1_delay_ms(30);
             fm1_reboot();
@@ -232,19 +232,22 @@ static void safe_main(void)
 
 static void splash(void)
 {
+    /* the start screen: the name large in the accent colour, the author under it, then what it is */
     lcd_fill(0, 0, 240, 240, K_BG);
-    cv_begin(240, 84, K_BG);
+    cv_begin(240, 140, K_BG);
     {
-        int32_t w = text_w(&FONT_L, "FM1-LA");
-        cv_text((240 - w) / 2, 0, &FONT_L, "FM1-LA", K_ACC);
-        w = text_w(&FONT_S, "Linear Arithmetic synth");
-        cv_text((240 - w) / 2, 42, &FONT_S, "Linear Arithmetic synth", K_DIM);
+        int32_t w = text_w(&FONT_XL, "FM1-50");
+        cv_text((240 - w) / 2, 0, &FONT_XL, "FM1-50", K_ACC);
+        w = text_w(&FONT_T, "by Luxman");
+        cv_text((240 - w) / 2, 70, &FONT_T, "by Luxman", K_TEXT);
+        w = text_w(&FONT_S, "Linear Arithmetic Synth");
+        cv_text((240 - w) / 2, 102, &FONT_S, "Linear Arithmetic Synth", K_DIM);
         if (OM_REV[0]) {
             w = text_w(&FONT_S, "REV " OM_REV);
-            cv_text((240 - w) / 2, 64, &FONT_S, "REV " OM_REV, K_DIM);
+            cv_text((240 - w) / 2, 122, &FONT_S, "REV " OM_REV, K_DIM);
         }
     }
-    cv_blit(0, 92);
+    cv_blit(0, 50);
     lcd_sync();
 }
 
@@ -304,7 +307,14 @@ static void fm1_main(void)
     fm1_delay_ms(30);
     if ((fm1_in.buttons & 3u) == 3u)
         panel_setup();                              /* OCT- + OCT+ held at power-on */
-    fm1_delay_ms(400);
+    {   /* FM1-LA: the start screen stays up 2.5 s in all (the name and the author's line), the
+         * watchdog fed through it */
+        int i;
+        for (i = 0; i < 25; i++) {
+            fm1_wdt_feed();
+            fm1_delay_ms(100);
+        }
+    }
     ui_init();
 
     for (;;) {
