@@ -83,6 +83,7 @@ static void pan_gains(int32_t pan, float *l, float *r)  /* 0 .. 127, equal power
 enum { EG_REL = 5, EG_DONE = 6 };
 typedef struct {
     float lvl, step;                            /* now (0..1); per frame */
+    float from;                                 /* the level the segment started at (the envelope view) */
     uint8_t seg;
 } eg_t;
 
@@ -90,6 +91,7 @@ static void eg_seg(eg_t *e, const la_env_t *d, float ts)  /* start segment e->se
 {
     float t, target;
     while (e->seg < 4 || e->seg == EG_REL) {
+        e->from = e->lvl;
         target = (float)d->l[e->seg == EG_REL ? 5 : e->seg + 1] * 0.01f;
         t = la_time(d->t[e->seg == EG_REL ? 4 : e->seg]) * ts * GM_SR;
         if (t >= 1.0f) {
@@ -340,6 +342,51 @@ int gm_prog_struct(int p, int *upper, int *lower)
     *upper = pa->up.structure;
     *lower = pa->mode == LA_WHOLE ? 0 : pa->lo.structure;
     return pa->mode;
+}
+
+static int louder(const la_tone_t *t) { return t->p[1].lvl > t->p[0].lvl ? 1 : 0; }
+
+int gm_env_now(int c, int *seg, float *frac, float *lvl, int *tone, int *part)
+{
+    int i, best = -1;
+    uint32_t newest = 0;
+    for (i = 0; i < GM_NVOICE; i++)             /* the newest voice sounding on the channel */
+        if (vo[i].st != ST_FREE && vo[i].ch == c && (best < 0 || (int32_t)(vo[i].age - newest) > 0)) {
+            best = i;
+            newest = vo[i].age;
+        }
+    if (best < 0)
+        return 0;
+    {
+        const voice_t *v = &vo[best];
+        int p = louder(v->tn);
+        const eg_t *e = &v->p[p].a;
+        const la_env_t *d = &v->tn->p[p].tva;
+        float target, span;
+        *tone = v->layer;
+        *part = p;
+        *seg = e->seg > EG_REL ? EG_REL : e->seg;
+        *lvl = e->lvl;
+        if (e->seg == 4) {
+            *frac = 0.0f;
+            return 1;
+        }
+        target = (float)d->l[e->seg >= EG_REL ? 5 : e->seg + 1] * 0.01f;
+        span = target - e->from;
+        *frac = e->seg > EG_REL ? 1.0f : span > 0.001f || span < -0.001f ? fm_clampf((e->lvl - e->from) / span, 0.0f, 1.0f) : 1.0f;
+        return 1;
+    }
+}
+
+void gm_env_shape(int prog, int tone, int part, uint8_t t[5], uint8_t l[6])
+{
+    const la_patch_t *pa = &LA_PATCH[prog & 127];
+    const la_env_t *d = &(tone ? &pa->lo : &pa->up)->p[part & 1].tva;
+    int i;
+    for (i = 0; i < 5; i++)
+        t[i] = d->t[i];
+    for (i = 0; i < 6; i++)
+        l[i] = d->l[i];
 }
 const char *gm_drum_name(int n) { return n >= GM_DRUM_LO && n <= GM_DRUM_HI ? DRUM_NAME[n - GM_DRUM_LO] : ""; }
 

@@ -53,6 +53,12 @@ const char *gm_family_name(int prog);  /* "Piano", "Organ", ... */
 /* FM1-LA: a patch's key mode (0 whole, 1 dual, 2 split) and its tones' structures (1..7; the lower
  * tone's is 0 for a WHOLE patch), for the structure diagram on the Track view */
 int gm_prog_struct(int prog, int *upper, int *lower);
+/* LA50: the live envelope view. gm_env_now: channel ch's newest sounding voice (its louder partial):
+ * its TVA stage (0..3 the four moves, 4 sustain, 5 release), how far through it (0..1), its level (0..1),
+ * and which tone (0 upper, 1 lower) and partial that is; 0 when nothing sounds on ch. gm_env_shape:
+ * that partial's TVA times (T1..T5) and levels (L0, L1, L2, L3, SUS, END), 0..100. */
+int gm_env_now(int ch, int *seg, float *frac, float *lvl, int *tone, int *part);
+void gm_env_shape(int prog, int tone, int part, uint8_t t[5], uint8_t l[6]);
 
 /* state for the screen (written by the render, only read elsewhere) */
 extern volatile float gm_ch_level[GM_NCH];     /* loudness of what each channel plays, 0..~1 */
