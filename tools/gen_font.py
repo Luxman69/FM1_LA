@@ -54,6 +54,12 @@ import os  # noqa: E402
 FONTSET = os.environ.get("X0X_FONTSET", "barlow")    # the others need X0X_FONT_DIRS (not in assets/)
 FONTDIRS = [Path(p) for p in os.environ.get("X0X_FONT_DIRS", "").split(":") if p]
 SIZES = FONTSETS[FONTSET]
+# FM1-LA: two more, for the start screen only: XL, the name (capitals, digits and '-' only, to keep it
+# small in flash), and T, the line under it (all of ASCII). Barlow only; the other sets alias them.
+SPLASH = [("XL", "BarlowSemiCondensed-Bold.ttf", 64, 1, False, 45, 90),
+          ("T", "BarlowSemiCondensed-SemiBold.ttf", 24, 1, False, 32, 126)]
+if FONTSET == "barlow":
+    SIZES = SIZES + SPLASH
 PAD = 2
 
 
@@ -203,6 +209,8 @@ def main(out):
                      f"FONT_{name}_ADV, FONT_{name}_BW, FONT_{name}_OFF, FONT_{name}_DATA }};")
         lines.append("")
         print(f"font {name}: {ttf} {px}px h {h}, digit adv {glyphs[ord('0') - first][0]}, {len(data)} B")
+    if FONTSET != "barlow":
+        lines += ["#define FONT_XL FONT_L", "#define FONT_T FONT_B", ""]
     print(f"font set {FONTSET}: {sum(len(l) for l in lines if l.startswith('    0x')) // 6} B (approx)")
     Path(out).write_text("\n".join(lines))
 
