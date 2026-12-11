@@ -25,7 +25,7 @@
  *                  (held: pastes it over this one), ARP held clears the bar; ARP undoes any of them.
  *                  SEQ step-records from the step.
  *   SAVE           saves the song to its slot (on SONGS: to the slot highlighted)
- *   SELECT         the track (on SONGS: the slot)   ALGORITHM the track's program   PRESETS the tempo
+ *   SELECT         the track (on SONGS: the slot)   ALGORITHM the track's program   PRESETS pitch bend
  *   KNOB 1-4       the page's four values */
 
 enum { V_SONG, V_TRACK, V_MIX, V_SONGS, V_SETUP, V_BAR, NVIEWS };
@@ -111,6 +111,8 @@ static struct {
     uint32_t saved_changes;            /* seq_changes when the song was last loaded / saved */
     uint8_t set_dirty;
     uint32_t act_t;
+    int32_t bend, bend_peak;                    /* LA50: PRESETS as a pitch bend (see bend_poll) */
+    uint32_t bend_t, bend_sent_t;
     char msg[2][24];
     uint32_t msg_until;
     int8_t touched;
@@ -558,6 +560,43 @@ static void drum_played(int n)                  /* the drum's name on the TRACK 
     ui.last_drum = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
 }
 
+/* LA50: the PRESETS encoder bends the selected track's pitch. Each click right raises it an eighth
+ * of the bend range (two semitones unless a song's MIDI said otherwise), each click left lowers it;
+ * let go of it and the pitch glides back to the note in 0.2 s, as a lever springs back. The tempo stays
+ * on the SONG view's first knob. */
+#define BEND_STEP 1024
+#define BEND_HOLD_MS 120u
+#define BEND_BACK_MS 200u
+static void bend_send(int32_t v, uint32_t now)
+{
+    uint32_t w = (uint32_t)(v + 8192);
+    if (w > 16383u)
+        w = 16383u;
+    post(SC_MIDI, 0xE0u | (sel_trk()->chan & 15u), w & 127u, w >> 7, 0);
+    ui.bend_sent_t = now;
+}
+
+static void bend_poll(int32_t e, uint32_t now)
+{
+    if (e) {
+        int32_t v = (ui.bend ? ui.bend : 0) + e * BEND_STEP;
+        ui.bend = v > 8191 ? 8191 : v < -8192 ? -8192 : v;
+        ui.bend_peak = ui.bend;
+        ui.bend_t = now;
+        bend_send(ui.bend, now);
+        ui.act_t = now;
+        return;
+    }
+    if (ui.bend && now - ui.bend_t > BEND_HOLD_MS && now - ui.bend_sent_t >= 10u) {
+        uint32_t dt = now - ui.bend_t - BEND_HOLD_MS;
+        int32_t v = dt >= BEND_BACK_MS ? 0 : ui.bend_peak - ui.bend_peak * (int32_t)dt / (int32_t)BEND_BACK_MS;
+        if (v != ui.bend) {
+            ui.bend = v;
+            bend_send(v, now);
+        }
+    }
+}
+
 static void key_down(int key)
 {
     int n = key_to_note(key);
@@ -958,8 +997,7 @@ static void input(void)
         ui.touched = 4;
         ui.touch_until = now + 1500u;
     }
-    if ((e = plat_enc(EN_PRESET)) != 0)
-        turn(EN_PRESET, K_TEMPO, e);
+    bend_poll(plat_enc(EN_PRESET), now);
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
             turn(EN_K1 + (int)i, view_knobs()[i], e);
