@@ -147,7 +147,7 @@ static void fm1_fault(const fm1_crash_t *c)
     uint32_t t0;
     fm1_audio_stop();
     lcd_fill(0, 0, 240, 240, RGB(160, 0, 0));
-    draw_text_box(0, 8, 240, &FONT_S, "FM1-50 CRASH", C_WHITE, 1);
+    draw_text_box(0, 8, 240, &FONT_S, "LA50 CRASH", C_WHITE, 1);
     hexs(b, c->vec);
     draw_text_box(10, 40, 220, &FONT_S, b, C_WHITE, 0);
     hexs(b, c->pc);
@@ -184,7 +184,7 @@ static void safe_main(void)
     char b[24];
     uint32_t t0, play;
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    draw_text_box(0, 18, 240, &FONT_B, "FM1-50 SAFE MODE", C_HI, 1);
+    draw_text_box(0, 18, 240, &FONT_B, "LA50 SAFE MODE", C_HI, 1);
     draw_text_box(0, 52, 240, &FONT_S, "IT CRASHED TWICE", C_WHITE, 1);
     draw_text_box(0, 72, 240, &FONT_S, "WHILE STARTING.", C_WHITE, 1);
     draw_text_box(0, 102, 240, &FONT_S, "NO SOUND. USB IS ON:", C_WHITE, 1);
@@ -214,7 +214,7 @@ static void safe_main(void)
         if ((fm1_in.buttons & play) && fm1_ms - t0 > 500u) {
             bootguard.failed = 0;                   /* try again, from scratch */
             bootguard.pending = 0;
-            draw_text_box(0, 172, 240, &FONT_S, "STARTING FM1-50...", C_HI, 1);
+            draw_text_box(0, 172, 240, &FONT_S, "STARTING LA50...", C_HI, 1);
             usb_detach();
             fm1_delay_ms(30);
             fm1_reboot();
@@ -236,8 +236,8 @@ static void splash(void)
     lcd_fill(0, 0, 240, 240, K_BG);
     cv_begin(240, 140, K_BG);
     {
-        int32_t w = text_w(&FONT_XL, "FM1-50");
-        cv_text((240 - w) / 2, 0, &FONT_XL, "FM1-50", K_ACC);
+        int32_t w = text_w(&FONT_XL, "LA50");
+        cv_text((240 - w) / 2, 0, &FONT_XL, "LA50", K_ACC);
         w = text_w(&FONT_T, "by Luxman");
         cv_text((240 - w) / 2, 70, &FONT_T, "by Luxman", K_TEXT);
         w = text_w(&FONT_S, "Linear Arithmetic Synth");

@@ -1216,6 +1216,54 @@ static void draw_song(void)
     }
 }
 
+/* FM1-LA: a tone's structure, drawn as on the panels of the LA synths: partial 1 and partial 2 as
+ * boxes (S synth, filled in the accent; P PCM, filled in the text colour), joined by "+" when they are
+ * mixed, or by a ring modulator ("x" in a ring) when partial 2's place is the ring. 52 x 15 at (x, y). */
+static void draw_structure(int32_t x, int32_t y, int st)
+{
+    static const char KIND[8][3] = {"", "SS", "SS", "PS", "PS", "SP", "PP", "PP"};
+    int ring = st == 2 || st == 4 || st == 5 || st == 7, i;
+    char t[2] = {0, 0};
+    if (st < 1 || st > 7)
+        return;
+    for (i = 0; i < 2; i++) {
+        int32_t bx = x + i * 38;
+        uint16_t c = KIND[st][i] == 'S' ? K_ACC : K_TEXT;
+        cv_rect(bx, y, 14, 15, c);
+        t[0] = KIND[st][i];
+        cv_text(bx + (14 - text_w(&FONT_XS, t)) / 2, y, &FONT_XS, t, K_BG);
+    }
+    cv_rect(x + 14, y + 7, 24, 1, K_DIM);               /* the wire between them */
+    if (ring) {                                         /* the ring modulator: a ring with an x */
+        cv_rect(x + 20, y + 2, 12, 11, K_BG);
+        cv_rect(x + 20, y + 2, 12, 1, K_ACC);
+        cv_rect(x + 20, y + 12, 12, 1, K_ACC);
+        cv_rect(x + 20, y + 2, 1, 11, K_ACC);
+        cv_rect(x + 31, y + 2, 1, 11, K_ACC);
+        cv_line(x + 23, y + 5, x + 28, y + 10, K_ACC);
+        cv_line(x + 28, y + 5, x + 23, y + 10, K_ACC);
+    } else {
+        cv_rect(x + 23, y + 7, 6, 1, K_TEXT);           /* a mix: + */
+        cv_rect(x + 26, y + 4, 1, 7, K_TEXT);
+    }
+}
+
+/* the patch's structures at the top right: one tone, or the upper (U) over the lower (L) */
+static int32_t draw_structures(int prog)
+{
+    int up, lo, mode = gm_prog_struct(prog, &up, &lo);
+    (void)mode;
+    if (!lo) {
+        draw_structure(240 - 8 - 52, 9, up);
+    } else {
+        cv_text(240 - 8 - 52 - 12, 1, &FONT_XS, "U", K_DIM);
+        draw_structure(240 - 8 - 52, 1, up);
+        cv_text(240 - 8 - 52 - 12, 18, &FONT_XS, "L", K_DIM);
+        draw_structure(240 - 8 - 52, 18, lo);
+    }
+    return 240 - 8 - 52 - (lo ? 16 : 6);                /* where the name has to stop */
+}
+
 /* TRACK: the selected track, big, and its notes over the loop */
 static void draw_track(void)
 {
@@ -1239,7 +1287,7 @@ static void draw_track(void)
         itoa_s(k->prog + 1, b);
         q = cat(b + str_len(b), " ");
         cat(q, gm_prog_name(k->prog));
-        text_fit(x + 10, 18, 230 - x - 10, &FONT_B, b, K_TEXT);
+        text_fit(x + 10, 18, draw_structures(k->prog) - x - 10, &FONT_B, b, K_TEXT);
         cv_text(8, 38, &FONT_S, gm_family_name(k->prog), K_DIM);
     }
     b[0] = 0;
@@ -1456,7 +1504,7 @@ static void draw_songs(void)
 static void draw_setup(void)
 {
     char b[40], *q;
-    cv_text(8, 4, &FONT_B, "FM1-50 " OM_VERSION, K_TEXT);
+    cv_text(8, 4, &FONT_B, "LA50 " OM_VERSION, K_TEXT);
     cv_text(8, 24, &FONT_XS, "LA synth + sequencer, 16 tracks", K_DIM);
     b[0] = 0;
     q = cat(b, "CPU ");
