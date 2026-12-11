@@ -20,11 +20,14 @@ shot theme3.png
 turn K4 1
 expect theme 4
 shot theme4.png
+turn K4 1
+expect theme 5
+shot theme5.png
 turn K4 3
-expect theme 4
+expect theme 5
 tap HOME
 expect fit 0
-shot theme4_song.png
+shot theme5_song.png
 battery 0
 wait 100
 shot batt0.png
@@ -38,9 +41,9 @@ shot batt_usb.png
 wait 4000
 reboot
 wait 600
-expect theme 4
+expect theme 5
 tap GLO
 tap GLO
-turn K4 -4
+turn K4 -5
 expect theme 0
 expect fit 0
